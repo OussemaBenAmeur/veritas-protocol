@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import importlib
+import inspect
 from pathlib import Path
 
 
@@ -26,29 +28,35 @@ def main() -> None:
     args.proof.parent.mkdir(parents=True, exist_ok=True)
 
     print("[1/3] Generating witness...")
-    ezkl.gen_witness(
-        data=str(args.input),
-        model=str(args.compiled_model),
-        output=str(args.witness),
+    run_ezkl(
+        lambda: ezkl.gen_witness(
+            data=str(args.input),
+            model=str(args.compiled_model),
+            output=str(args.witness),
+        )
     )
 
     print("[2/3] Generating proof...")
-    ok = ezkl.prove(
-        witness=str(args.witness),
-        model=str(args.compiled_model),
-        pk_path=str(args.pk),
-        proof_path=str(args.proof),
-        srs_path=str(args.srs),
+    ok = run_ezkl(
+        lambda: ezkl.prove(
+            witness=str(args.witness),
+            model=str(args.compiled_model),
+            pk_path=str(args.pk),
+            proof_path=str(args.proof),
+            srs_path=str(args.srs),
+        )
     )
     require_ok(ok, "proof generation failed")
 
     if not args.skip_verify:
         print("[3/3] Verifying proof locally...")
-        ok = ezkl.verify(
-            proof_path=str(args.proof),
-            settings_path=str(args.settings),
-            vk_path=str(args.vk),
-            srs_path=str(args.srs),
+        ok = run_ezkl(
+            lambda: ezkl.verify(
+                proof_path=str(args.proof),
+                settings_path=str(args.settings),
+                vk_path=str(args.vk),
+                srs_path=str(args.srs),
+            )
         )
         require_ok(ok, "local proof verification failed")
     else:
@@ -56,7 +64,7 @@ def main() -> None:
 
     if args.calldata:
         print("Encoding EVM calldata...")
-        ezkl.encode_evm_calldata(proof=str(args.proof), calldata=str(args.calldata))
+        run_ezkl(lambda: ezkl.encode_evm_calldata(proof=str(args.proof), calldata=str(args.calldata)))
 
     print(f"Generated proof: {args.proof}")
 
@@ -93,6 +101,16 @@ def require_file(path: Path, hint: str) -> None:
 def require_ok(result, message: str) -> None:
     if result is False:
         raise SystemExit(message)
+
+
+def run_ezkl(call):
+    async def runner():
+        result = call()
+        if inspect.isawaitable(result):
+            return await result
+        return result
+
+    return asyncio.run(runner())
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@ typechain-types/
 
 # Generated model artifacts
 model/model.onnx
+model/model.onnx.data
 model/*.pt
 model/*.pth
 model/threshold.json

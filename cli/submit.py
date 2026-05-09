@@ -61,11 +61,23 @@ def load_features(args: argparse.Namespace) -> list[float]:
         return list(args.features)
     if args.features_file:
         payload = json.loads(args.features_file.read_text())
-        values = payload["features"] if isinstance(payload, dict) else payload
+        values = read_feature_payload(payload)
         if len(values) != 20:
             raise SystemExit("--features-file must contain exactly 20 values.")
         return [float(value) for value in values]
     raise SystemExit("Provide --features or --features-file.")
+
+
+def read_feature_payload(payload: Any) -> list[Any]:
+    if isinstance(payload, list):
+        return payload
+    if not isinstance(payload, dict):
+        raise SystemExit("--features-file must contain a JSON list or object.")
+    if "features" in payload:
+        return payload["features"]
+    if "input_data" in payload and payload["input_data"]:
+        return payload["input_data"][0]
+    raise SystemExit("--features-file must contain `features` or `input_data`.")
 
 
 def generate_proof(features: list[float], skip_local_verify: bool) -> tuple[bytes, list[int]]:
@@ -114,7 +126,12 @@ def parse_public_instance(value: Any) -> int:
     if isinstance(value, int):
         return value
     if isinstance(value, str):
-        return int(value, 16) if value.startswith("0x") else int(value)
+        normalized = value.removeprefix("0x")
+        if len(normalized) == 64:
+            return int.from_bytes(bytes.fromhex(normalized), "little")
+        if value.startswith("0x") or any(char in "abcdefABCDEF" for char in normalized):
+            return int(normalized, 16)
+        return int(normalized)
     raise SystemExit(f"Unsupported public instance value: {value!r}")
 
 

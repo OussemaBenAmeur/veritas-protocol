@@ -68,7 +68,7 @@ zk/input.json
 zk/calibration.json
 ```
 
-The exported ONNX model returns a risk score:
+The exported ONNX model defaults to opset 11 for EZKL compatibility and returns a risk score:
 
 ```text
 risk_score = reconstruction_mse / threshold * 50
@@ -140,7 +140,7 @@ python cli/submit.py \
   --threshold 60
 ```
 
-The CLI scales the human threshold using `zk/settings.json` when the output scale is present. Use `--threshold-is-scaled` if you want to pass a verifier-native integer threshold directly.
+The CLI decodes EZKL's little-endian field-element instances and scales the human threshold using `zk/settings.json`. Use `--threshold-is-scaled` if you want to pass a verifier-native integer threshold directly.
 
 ## Verification Notes
 

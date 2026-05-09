@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import argparse
+import inspect
 import json
 import random
 from pathlib import Path
@@ -22,6 +23,7 @@ DEFAULT_METADATA_PATH = ROOT / "model" / "training_metadata.json"
 DEFAULT_SAMPLE_PATH = ROOT / "model" / "sample_input.json"
 DEFAULT_ZK_INPUT_PATH = ROOT / "zk" / "input.json"
 DEFAULT_CALIBRATION_PATH = ROOT / "zk" / "calibration.json"
+DEFAULT_ONNX_OPSET = 11
 
 
 class Autoencoder(nn.Module):
@@ -80,7 +82,7 @@ def main() -> None:
 
     scorer = RiskScorer(model, threshold)
     scorer.eval()
-    export_onnx(scorer, args.output, args.features)
+    export_onnx(scorer, args.output, args.features, args.opset)
 
     normal_scores = normal_errors / max(threshold, 1e-8) * 50.0
     fraud_scores = fraud_errors / max(threshold, 1e-8) * 50.0
@@ -94,6 +96,7 @@ def main() -> None:
         "normal_risk_score_mean": float(np.mean(normal_scores)),
         "fraud_risk_score_mean": float(np.mean(fraud_scores)) if len(fraud_scores) else None,
         "parameter_count": count_parameters(model),
+        "onnx_opset": args.opset,
         "onnx_output": "risk_score = reconstruction_mse / threshold * 50",
     }
     write_json(args.metadata, metadata)
@@ -125,6 +128,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--sample-output", type=Path, default=DEFAULT_SAMPLE_PATH)
     parser.add_argument("--zk-input", type=Path, default=DEFAULT_ZK_INPUT_PATH)
     parser.add_argument("--calibration-output", type=Path, default=DEFAULT_CALIBRATION_PATH)
+    parser.add_argument("--opset", type=int, default=DEFAULT_ONNX_OPSET)
     return parser.parse_args()
 
 
@@ -171,18 +175,23 @@ def reconstruction_errors(model: Autoencoder, values: np.ndarray) -> np.ndarray:
     return errors.numpy()
 
 
-def export_onnx(model: nn.Module, output_path: Path, features: int) -> None:
+def export_onnx(model: nn.Module, output_path: Path, features: int, opset: int) -> None:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     dummy_input = torch.randn(1, features, dtype=torch.float32)
-    torch.onnx.export(
-        model,
-        dummy_input,
-        str(output_path),
-        input_names=["input"],
-        output_names=["risk_score"],
-        opset_version=11,
-        dynamic_axes=None,
-    )
+    kwargs = build_onnx_export_kwargs(opset)
+    torch.onnx.export(model, dummy_input, str(output_path), **kwargs)
+
+
+def build_onnx_export_kwargs(opset: int) -> dict:
+    kwargs = {
+        "input_names": ["input"],
+        "output_names": ["risk_score"],
+        "opset_version": opset,
+        "dynamic_axes": None,
+    }
+    if "dynamo" in inspect.signature(torch.onnx.export).parameters:
+        kwargs["dynamo"] = False
+    return kwargs
 
 
 def write_ezkl_inputs(dataset, args: argparse.Namespace) -> None:

@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import argparse
+import asyncio
 import importlib
+import inspect
 import json
 from pathlib import Path
 
@@ -23,10 +25,12 @@ def main() -> None:
     run_args = build_run_args(ezkl)
 
     print("[1/5] Generating EZKL settings...")
-    ok = ezkl.gen_settings(
-        model=str(args.model),
-        output=str(args.settings),
-        py_run_args=run_args,
+    ok = run_ezkl(
+        lambda: ezkl.gen_settings(
+            model=str(args.model),
+            output=str(args.settings),
+            py_run_args=run_args,
+        )
     )
     require_ok(ok, "settings generation failed")
 
@@ -40,36 +44,42 @@ def main() -> None:
     }
     if args.max_logrows is not None:
         calibration_kwargs["max_logrows"] = args.max_logrows
-    ok = ezkl.calibrate_settings(**calibration_kwargs)
+    ok = run_ezkl(lambda: ezkl.calibrate_settings(**calibration_kwargs))
     require_ok(ok, "settings calibration failed")
 
     print("[3/5] Compiling ONNX to EZKL circuit...")
-    ok = ezkl.compile_circuit(
-        model=str(args.model),
-        compiled_circuit=str(args.compiled_model),
-        settings_path=str(args.settings),
+    ok = run_ezkl(
+        lambda: ezkl.compile_circuit(
+            model=str(args.model),
+            compiled_circuit=str(args.compiled_model),
+            settings_path=str(args.settings),
+        )
     )
     require_ok(ok, "circuit compilation failed")
 
     print("[4/5] Fetching SRS and generating proving/verifying keys...")
-    ok = ezkl.get_srs(settings_path=str(args.settings), srs_path=str(args.srs))
+    ok = run_ezkl(lambda: ezkl.get_srs(settings_path=str(args.settings), srs_path=str(args.srs)))
     require_ok(ok, "SRS generation/download failed")
 
-    ok = ezkl.setup(
-        model=str(args.compiled_model),
-        vk_path=str(args.vk),
-        pk_path=str(args.pk),
-        srs_path=str(args.srs),
+    ok = run_ezkl(
+        lambda: ezkl.setup(
+            model=str(args.compiled_model),
+            vk_path=str(args.vk),
+            pk_path=str(args.pk),
+            srs_path=str(args.srs),
+        )
     )
     require_ok(ok, "key setup failed")
 
     print("[5/5] Creating EVM verifier...")
-    ok = ezkl.create_evm_verifier(
-        vk_path=str(args.vk),
-        settings_path=str(args.settings),
-        sol_code_path=str(args.verifier_sol),
-        abi_path=str(args.verifier_abi),
-        srs_path=str(args.srs),
+    ok = run_ezkl(
+        lambda: ezkl.create_evm_verifier(
+            vk_path=str(args.vk),
+            settings_path=str(args.settings),
+            sol_code_path=str(args.verifier_sol),
+            abi_path=str(args.verifier_abi),
+            srs_path=str(args.srs),
+        )
     )
     require_ok(ok, "EVM verifier generation failed")
 
@@ -121,6 +131,16 @@ def require_file(path: Path, hint: str) -> None:
 def require_ok(result, message: str) -> None:
     if result is False:
         raise SystemExit(message)
+
+
+def run_ezkl(call):
+    async def runner():
+        result = call()
+        if inspect.isawaitable(result):
+            return await result
+        return result
+
+    return asyncio.run(runner())
 
 
 if __name__ == "__main__":

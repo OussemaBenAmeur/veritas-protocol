@@ -2,7 +2,7 @@
 pragma solidity ^0.8.20;
 
 interface IHalo2Verifier {
-    function verify(bytes calldata proof, uint256[] calldata instances) external view returns (bool);
+    function verifyProof(bytes calldata proof, uint256[] calldata instances) external returns (bool);
 }
 
 contract VeritasOracle {
@@ -41,8 +41,9 @@ contract VeritasOracle {
         uint256 threshold
     ) external {
         if (instances.length == 0) revert EmptyInstances();
-        if (!verifier.verify(proof, instances)) revert InvalidZkProof();
+        if (!verifier.verifyProof(proof, instances)) revert InvalidZkProof();
 
+        // EZKL exposes public outputs as fixed-point field elements.
         uint256 riskScore = instances[0];
 
         RiskProfile storage profile = reputations[entityHash];

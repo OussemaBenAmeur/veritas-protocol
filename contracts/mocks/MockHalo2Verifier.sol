@@ -8,7 +8,7 @@ contract MockHalo2Verifier {
         result = nextResult;
     }
 
-    function verify(bytes calldata, uint256[] calldata) external view returns (bool) {
+    function verifyProof(bytes calldata, uint256[] calldata) external view returns (bool) {
         return result;
     }
 }
