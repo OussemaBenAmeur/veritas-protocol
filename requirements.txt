@@ -1,0 +1,9 @@
+numpy>=1.26,<3
+pandas>=2.2
+scikit-learn>=1.4
+onnx>=1.16
+onnxruntime>=1.18
+ezkl==23.0.5
+web3>=6.20
+eth-account>=0.11
+python-dotenv>=1.0

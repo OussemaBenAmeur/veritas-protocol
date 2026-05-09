@@ -1,0 +1,38 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+
+node_modules/
+artifacts/
+cache/
+coverage/
+typechain-types/
+
+# Generated model artifacts
+model/model.onnx
+model/*.pt
+model/*.pth
+model/threshold.json
+model/training_metadata.json
+model/sample_input.json
+
+# Generated EZKL artifacts
+zk/calibration.json
+zk/input.json
+zk/settings.json
+zk/model.compiled
+zk/kzg.srs
+zk/pk.key
+zk/vk.key
+zk/witness.json
+zk/proof.json
+zk/calldata.bytes
+
+# Generated verifier from EZKL
+contracts/Halo2Verifier.sol
+contracts/Halo2Verifier.abi
+
+# Deployment outputs
+deployments/
+.codex

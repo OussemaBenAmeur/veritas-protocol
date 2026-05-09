@@ -1,0 +1,17 @@
+{
+  "name": "veritas-protocol",
+  "version": "0.1.0",
+  "private": true,
+  "description": "zkML anomaly scoring oracle prototype using EZKL and Ethereum Sepolia.",
+  "type": "commonjs",
+  "scripts": {
+    "compile": "hardhat compile",
+    "test": "hardhat test",
+    "deploy:sepolia": "hardhat run contracts/deploy.js --network sepolia"
+  },
+  "devDependencies": {
+    "@nomicfoundation/hardhat-toolbox": "^5.0.0",
+    "dotenv": "^16.4.7",
+    "hardhat": "^2.22.19"
+  }
+}
